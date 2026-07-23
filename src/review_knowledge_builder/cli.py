@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+import json
+import pandas as pd
+import typer
+from review_knowledge_builder.config import load_config
+from review_knowledge_builder.ingestion import load_businesses
+from review_knowledge_builder.logging_config import configure_logging
+from review_knowledge_builder.pipeline import PipelineRunner
+
+app = typer.Typer(help="Construye conocimiento de mercado desde reseñas públicas.", no_args_is_help=True)
+
+
+def _runner(config: Path, log_level: str) -> PipelineRunner:
+    configure_logging(log_level)
+    return PipelineRunner(load_config(config), config.parent)
+
+
+@app.command("validate-input")
+def validate_input(input: Path = typer.Option(..., exists=True, dir_okay=False),
+                   config: Path = typer.Option(Path("config/default.yaml"))):
+    businesses = load_businesses(input)
+    typer.echo(f"Entrada válida: {len(businesses)} comercios; {sum(b.active for b in businesses)} activos")
+
+
+@app.command()
+def build(input: Path = typer.Option(..., exists=True, dir_okay=False),
+          provider: Optional[str] = typer.Option(None),
+          limit_businesses: Optional[int] = typer.Option(None),
+          reviews_per_business: Optional[int] = typer.Option(None),
+          dry_run: bool = typer.Option(False), force: bool = typer.Option(False),
+          run_id: Optional[str] = typer.Option(None),
+          config: Path = typer.Option(Path("config/default.yaml")),
+          log_level: str = typer.Option("INFO")):
+    result = _runner(config, log_level).build(input, provider, limit_businesses,
+                                               reviews_per_business, force, dry_run, run_id)
+    estimate = result.get("estimate")
+    if estimate:
+        typer.echo(f"Comercios seleccionados: {estimate['selected_businesses']}\n"
+                   f"Máximo por comercio: {estimate['reviews_per_business']}\n"
+                   f"Máximo teórico: {estimate['maximum_reviews']}\nProveedor: {estimate['provider']}\n"
+                   f"Costo estimado: {estimate['estimated_cost'] if estimate['estimated_cost'] is not None else 'no configurado'}")
+    else:
+        typer.echo(f"Pipeline completo: run_id={result['run_id']}, "
+                   f"reseñas válidas={result['valid_review_count']}, insights={result['insight_count']}")
+
+
+@app.command("inspect")
+def inspect_dataset(dataset: Path = typer.Option(..., exists=True, dir_okay=False),
+                    limit: int = typer.Option(10)):
+    frame = pd.read_parquet(dataset)
+    typer.echo(f"{len(frame)} filas × {len(frame.columns)} columnas\n")
+    typer.echo(frame.head(limit).to_string(index=False))
+
+
+@app.command("show-manifest")
+def show_manifest(path: Path = typer.Option(Path("data/curated/pipeline_manifest.json"))):
+    typer.echo(json.dumps(json.loads(path.read_text()), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    app()

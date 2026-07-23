@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from pathlib import Path
+import hashlib
+import logging
+import uuid
+import pandas as pd
+from review_knowledge_builder import __version__
+from review_knowledge_builder.aggregation import (
+    benchmarks, business_metrics, business_topic_metrics, category_topic_metrics, insights)
+from review_knowledge_builder.config import config_hash
+from review_knowledge_builder.ingestion import load_businesses, read_raw_reviews, write_raw
+from review_knowledge_builder.nlp import TopicClassifier, enrich_reviews
+from review_knowledge_builder.processing import normalize_reviews
+from review_knowledge_builder.providers import MockReviewProvider, OutscraperReviewProvider
+from review_knowledge_builder.storage import LocalArtifactStore
+
+logger = logging.getLogger(__name__)
+
+
+class PipelineRunner:
+    def __init__(self, config: dict, config_dir: Path = Path("config")) -> None:
+        self.config = config
+        self.base = Path(config["storage"]["base_path"])
+        self.store = LocalArtifactStore(self.base)
+        self.topics_path = config_dir / "topics.yaml"
+
+    def _provider(self, name: str):
+        if name == "mock":
+            return MockReviewProvider()
+        if name == "outscraper":
+            cfg = self.config["provider"]
+            return OutscraperReviewProvider(cfg["api_key"], cfg["outscraper_url"])
+        raise ValueError(f"Proveedor no soportado: {name}")
+
+    def estimate(self, business_count: int, reviews_per_business: int, provider: str) -> dict:
+        maximum = business_count * reviews_per_business
+        rate = self.config.get("cost_estimation", {}).get("estimated_price_per_1000_reviews")
+        return {"selected_businesses": business_count, "reviews_per_business": reviews_per_business,
+                "maximum_reviews": maximum, "provider": provider,
+                "currency": self.config.get("cost_estimation", {}).get("currency", "USD"),
+                "estimated_cost": maximum / 1000 * rate if rate is not None else None}
+
+    def build(self, input_path: Path, provider_name: str | None = None,
+              limit_businesses: int | None = None, reviews_per_business: int | None = None,
+              force: bool = False, dry_run: bool = False, run_id: str | None = None) -> dict:
+        started = datetime.now(timezone.utc)
+        run_id = run_id or uuid.uuid4().hex
+        pcfg = self.config["provider"]
+        provider_name = provider_name or pcfg["name"]
+        limit_businesses = limit_businesses or pcfg["max_businesses"]
+        reviews_per_business = reviews_per_business or pcfg["max_reviews_per_business"]
+        businesses = [business for business in load_businesses(input_path) if business.active][:limit_businesses]
+        estimate = self.estimate(len(businesses), reviews_per_business, provider_name)
+        if dry_run:
+            return {"run_id": run_id, "status": "dry_run", "estimate": estimate}
+        provider = self._provider(provider_name)
+        result = provider.fetch_reviews(businesses, reviews_per_business)
+        raw_path = write_raw(result, businesses, self.base, provider_name, run_id, {
+            "date": started.date().isoformat(), "run_id": run_id, "started_at": started,
+            "status": "partial_success" if result.errors else "success",
+            "business_count": len(businesses), "parameters": estimate, "force": force})
+        normalized = normalize_reviews(read_raw_reviews(raw_path), businesses, run_id, provider_name,
+                                       self.config["privacy"]["author_hash_salt"])
+        reviews = enrich_reviews(normalized)
+        reviews = self._merge_existing(reviews)
+        topic_relations = TopicClassifier(self.topics_path).classify(reviews)
+        business_frame = pd.DataFrame([b.model_dump() for b in businesses])
+        bm = business_metrics(reviews)
+        btm = business_topic_metrics(reviews, topic_relations)
+        ctm = category_topic_metrics(reviews, topic_relations)
+        bench = benchmarks(bm, btm)
+        insight_frame = insights(bm, btm, bench, __version__)
+        artifacts = {
+            "reviews.parquet": reviews, "review_topics.parquet": topic_relations,
+            "businesses.parquet": business_frame, "business_metrics.parquet": bm,
+            "business_topic_metrics.parquet": btm, "category_topic_metrics.parquet": ctm,
+            "business_benchmarks.parquet": bench, "market_insights.parquet": insight_frame}
+        output_files = []
+        for name, frame in artifacts.items():
+            path = self.store.write_dataframe(f"curated/{name}", frame)
+            output_files.append({"path": str(path), "sha256": _checksum(path), "rows": len(frame)})
+        manifest = {
+            "run_id": run_id, "pipeline_name": self.config["project"]["name"],
+            "pipeline_version": __version__, "started_at": started,
+            "finished_at": datetime.now(timezone.utc), "status": "success",
+            "provider": provider_name, "input_business_count": len(businesses),
+            "processed_business_count": int(reviews.business_id.nunique()) if not reviews.empty else 0,
+            "raw_review_count": len(result.reviews),
+            "valid_review_count": int((reviews.is_valid & ~reviews.is_duplicate).sum()) if not reviews.empty else 0,
+            "duplicate_review_count": int(reviews.is_duplicate.sum()) if not reviews.empty else 0,
+            "enriched_review_count": len(reviews), "topic_relation_count": len(topic_relations),
+            "insight_count": len(insight_frame), "input_files": [str(input_path), str(raw_path)],
+            "output_files": output_files, "configuration_hash": config_hash(self.config),
+            "errors": result.errors, "warnings": [],
+            "estimated_provider_cost": result.estimated_cost,
+        }
+        self.store.write_json("curated/pipeline_manifest.json", manifest)
+        logger.info("Pipeline completo", extra={"run_id": run_id, "stage": "build",
+                    "record_count": len(reviews), "status": "success"})
+        return manifest
+
+    def _merge_existing(self, current: pd.DataFrame) -> pd.DataFrame:
+        if not self.store.exists("curated/reviews.parquet"):
+            return current
+        previous = self.store.read_dataframe("curated/reviews.parquet")
+        combined = pd.concat([previous, current], ignore_index=True)
+        combined = combined.sort_values("extracted_at")
+        first = combined.groupby("review_fingerprint")["first_observed_at"].transform("min")
+        last = combined.groupby("review_fingerprint")["last_observed_at"].transform("max")
+        combined["first_observed_at"], combined["last_observed_at"] = first, last
+        combined = combined.drop_duplicates("review_fingerprint", keep="last").reset_index(drop=True)
+        combined["is_duplicate"] = False
+        combined["quality_flags"] = combined.quality_flags.map(
+            lambda flags: [flag for flag in flags if flag != "duplicate"])
+        return combined
+
+
+def _checksum(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+

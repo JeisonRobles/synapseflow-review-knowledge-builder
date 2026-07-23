@@ -1,0 +1,90 @@
+# SynapseFlow Review Knowledge Builder
+
+Pipeline batch independiente que convierte reseñas públicas en activos de datos
+trazables para análisis de mercado. No es parte del backend ni una interfaz del
+SaaS: SynapseFlow consumirá sus Parquet publicados.
+
+## Arquitectura
+
+`providers` aísla Mock/Outscraper; `ingestion` conserva respuestas raw inmutables;
+`processing` normaliza, protege autores y deduplica; `nlp` detecta idioma,
+sentimiento y temas configurables; `aggregation` crea métricas, benchmarks e
+insights; `storage` publica localmente y deja disponible un backend S3 opcional;
+`pipeline` coordina esas capas. El manifiesto enlaza entrada, raw y salidas.
+
+## Preparación
+
+Requiere Python 3.9+ (3.11 recomendado).
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
+```
+
+El archivo de entrada puede ser CSV, XLSX o Parquet. Requiere `business_id`,
+`business_name` y `category`; el resto de campos del ejemplo
+`data/input/businesses.csv` es opcional.
+
+## Uso
+
+Validar y ejecutar sin créditos externos:
+
+```bash
+review-knowledge-builder validate-input --input data/input/businesses.csv
+review-knowledge-builder build --input data/input/businesses.csv --provider mock --reviews-per-business 5
+review-knowledge-builder inspect --dataset data/curated/business_topic_metrics.parquet
+```
+
+Previsualizar volumen/costo sin extraer:
+
+```bash
+review-knowledge-builder build --input data/input/businesses.csv --provider outscraper --dry-run
+```
+
+Para Outscraper, defina `OUTSCRAPER_API_KEY` en `.env` y ejecute:
+
+```bash
+review-knowledge-builder build --input data/input/businesses.csv \
+  --provider outscraper --limit-businesses 20 --reviews-per-business 250
+```
+
+La tarifa no se inventa: configure
+`cost_estimation.estimated_price_per_1000_reviews` en `config/default.yaml` para
+obtener un monto; sin ella solo se presenta el volumen máximo.
+
+## Resultados
+
+El contrato consta de `reviews`, `review_topics`, `businesses`,
+`business_metrics`, `business_topic_metrics`, `category_topic_metrics`,
+`business_benchmarks` y `market_insights`, todos bajo `data/curated/*.parquet`,
+más `pipeline_manifest.json`. Raw queda particionado por proveedor, fecha y
+`run_id`. Consulte [el contrato](docs/synapseflow_integration_contract.md).
+
+## Privacidad, trazabilidad e idempotencia
+
+El nombre del autor no llega al dataset analítico; se convierte en SHA-256
+estable con salt. Se conserva el texto original, además de su versión normalizada.
+Cada reseña tiene fingerprint, fuente, run de extracción y fechas de observación.
+Ejecuciones repetidas actualizan la observación sin duplicar el registro analítico.
+No se registran API keys.
+
+## Pruebas
+
+```bash
+pytest
+python scripts/validate_outputs.py
+```
+
+## Límites del MVP
+
+El sentimiento es un clasificador local, transparente y liviano basado en léxico
+más estrellas; no sustituye un modelo contextual validado. La taxonomía usa reglas,
+sin embeddings por defecto. El adaptador Outscraper tolera payloads comunes, pero
+debe validarse con una respuesta real antes de producción. S3 es opcional y no se
+requiere para el demo. No hay frontend, tiempo real, LLM por reseña ni scraper propio.
+
+Próximos pasos: validar el payload y costos de Outscraper, crear un corpus etiquetado
+de evaluación español/inglés, añadir pruebas contractuales del proveedor y activar
+particionado S3 cuando el piloto de Cartago sea estable.

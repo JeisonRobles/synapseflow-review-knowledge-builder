@@ -1,0 +1,30 @@
+project:
+  name: synapseflow-review-knowledge-builder
+  version: 0.1.0
+  country: CR
+  default_province: Cartago
+provider:
+  name: mock
+  max_businesses: 20
+  max_reviews_per_business: 250
+  force_refresh: false
+  cache_days: 30
+  outscraper_url: https://api.app.outscraper.com/maps/reviews-v3
+nlp:
+  languages: [es, en]
+  sentiment_enabled: true
+  topics_enabled: true
+  embeddings_enabled: false
+storage:
+  backend: local
+  base_path: data
+  output_format: parquet
+privacy:
+  hash_authors: true
+  retain_author_name: false
+  author_hash_salt: synapseflow-review-kb-v1
+cost_estimation:
+  enabled: true
+  currency: USD
+  estimated_price_per_1000_reviews:
+

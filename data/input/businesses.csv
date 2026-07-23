@@ -1,0 +1,5 @@
+business_id,business_name,category,subcategory,province,canton,district,latitude,longitude,active
+cartago-super-001,Supermercado Demo Central,supermarket,supermarket,Cartago,Cartago,Oriental,9.8644,-83.9194,true
+cartago-farma-001,Farmacia Demo Este,pharmacy,pharmacy,Cartago,Cartago,San Nicolás,9.8720,-83.9060,true
+cartago-ferre-001,Ferretería Demo Oeste,hardware_store,hardware_store,Cartago,Cartago,El Carmen,9.8700,-83.9300,true
+

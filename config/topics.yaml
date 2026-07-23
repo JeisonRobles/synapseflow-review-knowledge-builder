@@ -1,0 +1,90 @@
+version: "1.0"
+topics:
+  price:
+    name_es: Precio
+    name_en: Price
+    terms: [precio, precios, caro, cara, barato, barata, costoso, expensive, price, cheap]
+    phrases: [buen precio, relación calidad precio, good value]
+  promotions:
+    name_es: Promociones
+    name_en: Promotions
+    terms: [promoción, promociones, oferta, ofertas, descuento, promotion, sale, discount]
+  product_variety:
+    name_es: Variedad
+    name_en: Product variety
+    terms: [variedad, surtido, opciones, variety, selection]
+  product_availability:
+    name_es: Disponibilidad
+    name_en: Product availability
+    terms: [disponible, disponibilidad, inventario, agotado, existencias, stock, available, unavailable]
+  product_quality:
+    name_es: Calidad del producto
+    name_en: Product quality
+    terms: [calidad, defectuoso, quality, defective]
+  freshness:
+    name_es: Frescura
+    name_en: Freshness
+    terms: [fresco, fresca, vencido, vencida, fresh, expired]
+  cleanliness:
+    name_es: Limpieza
+    name_en: Cleanliness
+    terms: [limpio, limpia, limpieza, sucio, sucia, clean, cleanliness, dirty]
+  customer_service:
+    name_es: Atención al cliente
+    name_en: Customer service
+    terms: [atención, servicio, trato, ayudaron, service, attention, helpful]
+  staff_friendliness:
+    name_es: Amabilidad
+    name_en: Staff friendliness
+    terms: [amable, amables, cordial, grosero, grosera, friendly, rude, kind]
+  checkout_speed:
+    name_es: Rapidez de pago
+    name_en: Checkout speed
+    terms: [caja, cajas, cajero, cajera, checkout, cashier]
+    phrases: [pago rápido, cajas rápidas, fast checkout]
+  waiting_time:
+    name_es: Tiempo de espera
+    name_en: Waiting time
+    terms: [fila, filas, espera, esperar, queue, line, wait]
+    phrases: [mucho tiempo, larga espera, long wait]
+  parking:
+    name_es: Parqueo
+    name_en: Parking
+    terms: [parqueo, estacionamiento, parking]
+  location:
+    name_es: Ubicación
+    name_en: Location
+    terms: [ubicación, céntrico, location, located]
+  security:
+    name_es: Seguridad
+    name_en: Security
+    terms: [seguridad, inseguro, seguro, security, unsafe, safe]
+  store_layout:
+    name_es: Distribución
+    name_en: Store layout
+    terms: [pasillo, pasillos, distribución, ordenado, layout, aisle]
+  accessibility:
+    name_es: Accesibilidad
+    name_en: Accessibility
+    terms: [accesible, accesibilidad, rampa, wheelchair, accessible]
+  opening_hours:
+    name_es: Horario
+    name_en: Opening hours
+    terms: [horario, abierto, cerrado, hours, open, closed]
+  online_service:
+    name_es: Servicio en línea
+    name_en: Online service
+    terms: [web, aplicación, app, online, sitio]
+  delivery:
+    name_es: Entrega
+    name_en: Delivery
+    terms: [entrega, domicilio, envío, delivery, shipping]
+  returns:
+    name_es: Devoluciones
+    name_en: Returns
+    terms: [devolución, devolver, garantía, return, refund, warranty]
+  overall_experience:
+    name_es: Experiencia general
+    name_en: Overall experience
+    terms: [experiencia, excelente, terrible, recomiendo, experience, excellent, awful, recommend]
+
