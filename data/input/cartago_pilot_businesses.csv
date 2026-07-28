@@ -1,0 +1,13 @@
+business_id,business_name,category,subcategory,province,canton,district,source_query,active
+cartago-walmart,Walmart Cartago,supermarket,hypermarket,Cartago,Cartago,,"Walmart Cartago, Cartago, Costa Rica",true
+cartago-masxmenos,Más x Menos Cartago,supermarket,supermarket,Cartago,Cartago,,"Más x Menos Cartago, Cartago, Costa Rica",true
+cartago-maxipali,Maxi Palí Cartago,supermarket,discount_supermarket,Cartago,Cartago,,"Maxi Palí Cartago, Cartago, Costa Rica",true
+cartago-pali,Palí Cartago,supermarket,discount_supermarket,Cartago,Cartago,,"Palí Cartago, Cartago, Costa Rica",true
+cartago-automercado,Auto Mercado Cartago,supermarket,supermarket,Cartago,Cartago,,"Auto Mercado Cartago, Cartago, Costa Rica",true
+cartago-pequeno-mundo,Pequeño Mundo Cartago,retail,department_store,Cartago,Cartago,,"Pequeño Mundo Cartago, Cartago, Costa Rica",true
+cartago-ekono,Ekono Cartago,retail,department_store,Cartago,Cartago,,"Ekono Cartago, Cartago, Costa Rica",true
+cartago-epa,EPA Cartago,hardware_store,home_improvement,Cartago,Cartago,,"EPA Cartago, Cartago, Costa Rica",true
+cartago-el-lagar,El Lagar La Unión,hardware_store,hardware_store,Cartago,La Unión,Concepción,"El Lagar La Unión, Concepción, Cartago, Costa Rica",true
+cartago-fischel,Farmacia Fischel Automercado Cartago,pharmacy,pharmacy,Cartago,Cartago,Occidental,"Fischel Automercado Cartago, Boulevard El Molino, Cartago, Costa Rica",true
+cartago-la-bomba,Farmacia La Bomba Cartago,pharmacy,pharmacy,Cartago,Cartago,,"Farmacia La Bomba Cartago, Cartago, Costa Rica",true
+cartago-santa-lucia,Farmacia Santa Lucía Cartago,pharmacy,pharmacy,Cartago,Cartago,,"Farmacia Santa Lucía Cartago, Cartago, Costa Rica",false

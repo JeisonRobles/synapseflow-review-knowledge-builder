@@ -14,7 +14,7 @@ insights; `storage` publica localmente y deja disponible un backend S3 opcional;
 
 ## Preparación
 
-Requiere Python 3.9+ (3.11 recomendado).
+Requiere Python 3.11+.
 
 ```bash
 python3 -m venv .venv
@@ -23,9 +23,74 @@ pip install -e ".[dev]"
 cp .env.example .env
 ```
 
-El archivo de entrada puede ser CSV, XLSX o Parquet. Requiere `business_id`,
-`business_name` y `category`; el resto de campos del ejemplo
+El archivo de entrada puede ser CSV, TSV, XLSX, Parquet o JSON tabular. Requiere
+`business_id`, `business_name` y `category`; el resto de campos del ejemplo
 `data/input/businesses.csv` es opcional.
+
+## Base oficial desde Amazon S3
+
+Instale el soporte opcional de AWS:
+
+```bash
+python -m pip install -e ".[dev,aws]"
+```
+
+Configure la URI oficial y la autenticación en `.env`. No guarde access keys en
+el repositorio; Boto3 utiliza la cadena estándar de credenciales de AWS:
+
+```dotenv
+BUSINESSES_S3_URI=s3://mi-bucket/ruta/comercios.csv
+AWS_PROFILE=mi-perfil
+AWS_REGION=us-east-1
+```
+
+El rol o usuario necesita como mínimo `s3:GetObject` sobre el objeto:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::mi-bucket/ruta/comercios.csv"
+  }]
+}
+```
+
+Si el objeto usa una llave KMS administrada por el cliente, el rol también
+necesita `kms:Decrypt` para esa llave.
+
+Validar la base oficial sin consultar Outscraper:
+
+```bash
+python -m review_knowledge_builder.cli validate-input \
+  --config config/cartago_pilot.yaml
+```
+
+Hacer el cálculo y luego la carga usando la misma fuente configurada:
+
+```bash
+python -m review_knowledge_builder.cli build \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml \
+  --dry-run
+
+python -m review_knowledge_builder.cli build \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml
+```
+
+También puede pasar la URI explícitamente con
+`--input s3://mi-bucket/ruta/comercios.csv`. Se aceptan CSV, TSV, XLSX,
+Parquet y JSON tabular. La configuración aplica un máximo predeterminado de
+10 MB y 10.000 filas, exige `business_id` único y reconoce encabezados comunes
+en español, como `ID Comercio`, `Nombre Comercio`, `Categoría` y
+`Consulta Búsqueda`.
+
+Antes de descargar, el pipeline consulta el tamaño con `head_object`. El archivo
+se procesa en un directorio temporal que se elimina al finalizar; el manifiesto
+conserva la URI, ETag, VersionId, tamaño y fecha de modificación para
+trazabilidad.
 
 ## Uso
 
@@ -49,6 +114,48 @@ Para Outscraper, defina `OUTSCRAPER_API_KEY` en `.env` y ejecute:
 review-knowledge-builder build --input data/input/businesses.csv \
   --provider outscraper --limit-businesses 20 --reviews-per-business 250
 ```
+
+Piloto conservador de Cartago (12 comercios, máximo teórico de 360 reseñas):
+
+```bash
+python3 -m review_knowledge_builder.cli validate-input \
+  --input data/input/cartago_pilot_businesses.csv \
+  --config config/cartago_pilot.yaml
+
+python3 -m review_knowledge_builder.cli build \
+  --input data/input/cartago_pilot_businesses.csv \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml \
+  --dry-run
+
+python3 -m review_knowledge_builder.cli build \
+  --input data/input/cartago_pilot_businesses.csv \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml
+```
+
+Reconstruir los artefactos curados de una extracción raw sin volver a consumir
+el proveedor:
+
+```bash
+python3 -m review_knowledge_builder.cli rebuild-from-raw \
+  --raw data/raw/provider=outscraper/extraction_date=AAAA-MM-DD/run_id=RUN_ID \
+  --config config/cartago_pilot.yaml
+```
+
+Reconstruir los curados usando únicamente los comercios activos del archivo de
+entrada, sin llamar de nuevo al proveedor:
+
+```bash
+python3 -m review_knowledge_builder.cli rebuild-curated \
+  --input data/input/cartago_pilot_businesses.csv \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml
+```
+
+La franquicia gratuita configurada representa el máximo publicado por Outscraper,
+no el saldo real de la cuenta. Revise el panel antes de ejecutar: cualquier uso
+previo durante el ciclo reduce las reseñas gratuitas disponibles.
 
 La tarifa no se inventa: configure
 `cost_estimation.estimated_price_per_1000_reviews` en `config/default.yaml` para
