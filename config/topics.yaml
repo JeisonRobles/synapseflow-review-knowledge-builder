@@ -25,6 +25,26 @@ topics:
     name_es: Frescura
     name_en: Freshness
     terms: [fresco, fresca, vencido, vencida, fresh, expired]
+  food_quality:
+    name_es: Calidad de la comida
+    name_en: Food quality
+    terms: [comida, sabor, sabroso, sabrosa, delicioso, deliciosa, rico, rica, food, taste, tasty, delicious]
+  beverage_quality:
+    name_es: Calidad de bebidas
+    name_en: Beverage quality
+    terms: [café, cafe, coffee, bebida, bebidas, drink, drinks]
+  ambiance:
+    name_es: Ambiente
+    name_en: Ambiance
+    terms: [ambiente, acogedor, acogedora, tranquilo, tranquila, música, atmosphere, ambiance, cozy, music]
+  menu_variety:
+    name_es: Variedad del menú
+    name_en: Menu variety
+    terms: [menú, menu, carta, opciones, variedad, selection, choices]
+  portion_size:
+    name_es: Tamaño de porción
+    name_en: Portion size
+    terms: [porción, porciones, cantidad, pequeño, pequeña, grande, portion, portions, serving]
   cleanliness:
     name_es: Limpieza
     name_en: Cleanliness
@@ -87,4 +107,3 @@ topics:
     name_es: Experiencia general
     name_en: Overall experience
     terms: [experiencia, excelente, terrible, recomiendo, experience, excellent, awful, recommend]
-
