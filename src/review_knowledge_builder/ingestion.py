@@ -24,8 +24,11 @@ def load_businesses(path: Path) -> list[BusinessInput]:
         raise ValueError(f"Faltan columnas obligatorias: {sorted(missing)}")
     if frame.empty:
         raise ValueError("El archivo de comercios está vacío")
-    frame = frame.where(pd.notna(frame), None)
-    return [BusinessInput.model_validate(row) for row in frame.to_dict("records")]
+    records = [
+        {key: None if pd.isna(value) else value for key, value in row.items()}
+        for row in frame.to_dict("records")
+    ]
+    return [BusinessInput.model_validate(row) for row in records]
 
 
 def write_raw(result: ProviderResult, businesses: list[BusinessInput], base: Path,
@@ -52,3 +55,16 @@ def write_raw(result: ProviderResult, businesses: list[BusinessInput], base: Pat
 def read_raw_reviews(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in (path / "reviews.jsonl").read_text(encoding="utf-8").splitlines() if line]
 
+
+def read_raw_businesses(path: Path) -> list[BusinessInput]:
+    payload = json.loads((path / "businesses.json").read_text(encoding="utf-8"))
+    if not isinstance(payload, list) or not payload:
+        raise ValueError(f"El raw no contiene comercios válidos: {path}")
+    return [BusinessInput.model_validate(item) for item in payload]
+
+
+def read_raw_metadata(path: Path) -> dict[str, Any]:
+    payload = json.loads((path / "extraction.json").read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"Los metadatos raw son inválidos: {path}")
+    return payload

@@ -10,7 +10,8 @@ from review_knowledge_builder import __version__
 from review_knowledge_builder.aggregation import (
     benchmarks, business_metrics, business_topic_metrics, category_topic_metrics, insights)
 from review_knowledge_builder.config import config_hash
-from review_knowledge_builder.ingestion import load_businesses, read_raw_reviews, write_raw
+from review_knowledge_builder.ingestion import (
+    load_businesses, read_raw_businesses, read_raw_metadata, read_raw_reviews, write_raw)
 from review_knowledge_builder.nlp import TopicClassifier, enrich_reviews
 from review_knowledge_builder.processing import normalize_reviews
 from review_knowledge_builder.providers import MockReviewProvider, OutscraperReviewProvider
@@ -31,16 +32,23 @@ class PipelineRunner:
             return MockReviewProvider()
         if name == "outscraper":
             cfg = self.config["provider"]
-            return OutscraperReviewProvider(cfg["api_key"], cfg["outscraper_url"])
+            return OutscraperReviewProvider(
+                cfg["api_key"], cfg["outscraper_url"],
+                language=cfg.get("language", "es"), region=cfg.get("region", "CR"),
+                sort=cfg.get("sort", "newest"))
         raise ValueError(f"Proveedor no soportado: {name}")
 
     def estimate(self, business_count: int, reviews_per_business: int, provider: str) -> dict:
         maximum = business_count * reviews_per_business
-        rate = self.config.get("cost_estimation", {}).get("estimated_price_per_1000_reviews")
+        cost_config = self.config.get("cost_estimation", {})
+        rate = cost_config.get("estimated_price_per_1000_reviews")
+        free_allowance = cost_config.get("free_review_allowance", 0)
+        billable = max(0, maximum - free_allowance)
         return {"selected_businesses": business_count, "reviews_per_business": reviews_per_business,
                 "maximum_reviews": maximum, "provider": provider,
                 "currency": self.config.get("cost_estimation", {}).get("currency", "USD"),
-                "estimated_cost": maximum / 1000 * rate if rate is not None else None}
+                "free_review_allowance": free_allowance,
+                "estimated_cost": billable / 1000 * rate if rate is not None else None}
 
     def build(self, input_path: Path, provider_name: str | None = None,
               limit_businesses: int | None = None, reviews_per_business: int | None = None,
@@ -61,26 +69,9 @@ class PipelineRunner:
             "date": started.date().isoformat(), "run_id": run_id, "started_at": started,
             "status": "partial_success" if result.errors else "success",
             "business_count": len(businesses), "parameters": estimate, "force": force})
-        normalized = normalize_reviews(read_raw_reviews(raw_path), businesses, run_id, provider_name,
-                                       self.config["privacy"]["author_hash_salt"])
-        reviews = enrich_reviews(normalized)
-        reviews = self._merge_existing(reviews)
-        topic_relations = TopicClassifier(self.topics_path).classify(reviews)
-        business_frame = pd.DataFrame([b.model_dump() for b in businesses])
-        bm = business_metrics(reviews)
-        btm = business_topic_metrics(reviews, topic_relations)
-        ctm = category_topic_metrics(reviews, topic_relations)
-        bench = benchmarks(bm, btm)
-        insight_frame = insights(bm, btm, bench, __version__)
-        artifacts = {
-            "reviews.parquet": reviews, "review_topics.parquet": topic_relations,
-            "businesses.parquet": business_frame, "business_metrics.parquet": bm,
-            "business_topic_metrics.parquet": btm, "category_topic_metrics.parquet": ctm,
-            "business_benchmarks.parquet": bench, "market_insights.parquet": insight_frame}
-        output_files = []
-        for name, frame in artifacts.items():
-            path = self.store.write_dataframe(f"curated/{name}", frame)
-            output_files.append({"path": str(path), "sha256": _checksum(path), "rows": len(frame)})
+        reviews, topic_relations, insight_frame, artifacts = self._curate(
+            raw_path, businesses, run_id, provider_name, merge_existing=True)
+        output_files = self._write_artifacts(artifacts)
         manifest = {
             "run_id": run_id, "pipeline_name": self.config["project"]["name"],
             "pipeline_version": __version__, "started_at": started,
@@ -101,10 +92,90 @@ class PipelineRunner:
                     "record_count": len(reviews), "status": "success"})
         return manifest
 
-    def _merge_existing(self, current: pd.DataFrame) -> pd.DataFrame:
+    def rebuild_from_raw(self, raw_path: Path) -> dict:
+        metadata = read_raw_metadata(raw_path)
+        businesses = read_raw_businesses(raw_path)
+        raw_reviews = read_raw_reviews(raw_path)
+        run_id = str(metadata.get("run_id") or raw_path.name.removeprefix("run_id="))
+        provider_name = str(metadata.get("provider") or "unknown")
+        started_value = metadata.get("started_at")
+        started = datetime.fromisoformat(started_value) if isinstance(started_value, str) else \
+            started_value or datetime.now(timezone.utc)
+        reviews, topic_relations, insight_frame, artifacts = self._curate(
+            raw_path, businesses, run_id, provider_name, merge_existing=False)
+        output_files = self._write_artifacts(artifacts)
+        manifest = {
+            "run_id": run_id, "pipeline_name": self.config["project"]["name"],
+            "pipeline_version": __version__, "started_at": started,
+            "finished_at": datetime.now(timezone.utc), "status": "success",
+            "provider": provider_name, "input_business_count": len(businesses),
+            "processed_business_count": int(reviews.business_id.nunique()) if not reviews.empty else 0,
+            "raw_review_count": len(raw_reviews),
+            "valid_review_count": int((reviews.is_valid & ~reviews.is_duplicate).sum()) if not reviews.empty else 0,
+            "duplicate_review_count": int(reviews.is_duplicate.sum()) if not reviews.empty else 0,
+            "enriched_review_count": len(reviews), "topic_relation_count": len(topic_relations),
+            "insight_count": len(insight_frame), "input_files": [str(raw_path)],
+            "output_files": output_files, "configuration_hash": config_hash(self.config),
+            "errors": metadata.get("errors", []),
+            "warnings": ["Artefactos curados reconstruidos desde raw; no se consultó al proveedor"],
+            "estimated_provider_cost": metadata.get("estimated_cost"),
+            "rebuilt_from_raw": True,
+        }
+        self.store.write_json("curated/pipeline_manifest.json", manifest)
+        logger.info("Curados reconstruidos desde raw", extra={"run_id": run_id, "stage": "rebuild",
+                    "record_count": len(reviews), "status": "success"})
+        return manifest
+
+    def _curate(self, raw_path: Path, businesses: list, run_id: str,
+                provider_name: str, merge_existing: bool) -> tuple:
+        normalized = normalize_reviews(
+            read_raw_reviews(raw_path), businesses, run_id, provider_name,
+            self.config["privacy"]["author_hash_salt"])
+        reviews = enrich_reviews(normalized)
+        if merge_existing:
+            reviews = self._merge_existing(reviews, provider_name)
+        topic_relations = TopicClassifier(self.topics_path).classify(reviews)
+        business_frame = self._business_frame(businesses, reviews, merge_existing)
+        bm = business_metrics(reviews)
+        btm = business_topic_metrics(reviews, topic_relations)
+        ctm = category_topic_metrics(reviews, topic_relations)
+        bench = benchmarks(bm, btm)
+        insight_frame = insights(bm, btm, bench, __version__)
+        artifacts = {
+            "reviews.parquet": reviews, "review_topics.parquet": topic_relations,
+            "businesses.parquet": business_frame, "business_metrics.parquet": bm,
+            "business_topic_metrics.parquet": btm, "category_topic_metrics.parquet": ctm,
+            "business_benchmarks.parquet": bench, "market_insights.parquet": insight_frame}
+        return reviews, topic_relations, insight_frame, artifacts
+
+    def _write_artifacts(self, artifacts: dict[str, pd.DataFrame]) -> list[dict]:
+        output_files = []
+        for name, frame in artifacts.items():
+            path = self.store.write_dataframe(f"curated/{name}", frame)
+            output_files.append({"path": str(path), "sha256": _checksum(path), "rows": len(frame)})
+        return output_files
+
+    def _business_frame(self, businesses: list, reviews: pd.DataFrame,
+                        merge_existing: bool) -> pd.DataFrame:
+        current = pd.DataFrame([business.model_dump() for business in businesses])
+        if not merge_existing or not self.store.exists("curated/businesses.parquet"):
+            return current
+        previous = self.store.read_dataframe("curated/businesses.parquet")
+        selected_ids = set(reviews.business_id) if not reviews.empty else set()
+        previous = previous[previous.business_id.isin(selected_ids)]
+        return pd.concat([previous, current], ignore_index=True).drop_duplicates(
+            "business_id", keep="last").reset_index(drop=True)
+
+    def _merge_existing(self, current: pd.DataFrame, provider_name: str) -> pd.DataFrame:
         if not self.store.exists("curated/reviews.parquet"):
             return current
         previous = self.store.read_dataframe("curated/reviews.parquet")
+        if "source" in previous.columns:
+            previous = previous[previous.source == provider_name]
+        if previous.empty:
+            return current
+        if current.empty:
+            return previous.reset_index(drop=True)
         combined = pd.concat([previous, current], ignore_index=True)
         combined = combined.sort_values("extracted_at")
         first = combined.groupby("review_fingerprint")["first_observed_at"].transform("min")
@@ -123,4 +194,3 @@ def _checksum(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-

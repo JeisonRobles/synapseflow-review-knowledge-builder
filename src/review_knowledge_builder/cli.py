@@ -41,6 +41,7 @@ def build(input: Path = typer.Option(..., exists=True, dir_okay=False),
         typer.echo(f"Comercios seleccionados: {estimate['selected_businesses']}\n"
                    f"Máximo por comercio: {estimate['reviews_per_business']}\n"
                    f"Máximo teórico: {estimate['maximum_reviews']}\nProveedor: {estimate['provider']}\n"
+                   f"Franquicia gratuita configurada: {estimate.get('free_review_allowance', 0)} reseñas\n"
                    f"Costo estimado: {estimate['estimated_cost'] if estimate['estimated_cost'] is not None else 'no configurado'}")
     else:
         typer.echo(f"Pipeline completo: run_id={result['run_id']}, "
@@ -58,6 +59,16 @@ def inspect_dataset(dataset: Path = typer.Option(..., exists=True, dir_okay=Fals
 @app.command("show-manifest")
 def show_manifest(path: Path = typer.Option(Path("data/curated/pipeline_manifest.json"))):
     typer.echo(json.dumps(json.loads(path.read_text()), ensure_ascii=False, indent=2))
+
+
+@app.command("rebuild-from-raw")
+def rebuild_from_raw(raw: Path = typer.Option(..., exists=True, file_okay=False),
+                     config: Path = typer.Option(Path("config/default.yaml")),
+                     log_level: str = typer.Option("INFO")):
+    result = _runner(config, log_level).rebuild_from_raw(raw)
+    typer.echo(f"Curados reconstruidos: run_id={result['run_id']}, "
+               f"reseñas válidas={result['valid_review_count']}, "
+               f"insights={result['insight_count']}")
 
 
 if __name__ == "__main__":

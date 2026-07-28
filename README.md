@@ -50,6 +50,38 @@ review-knowledge-builder build --input data/input/businesses.csv \
   --provider outscraper --limit-businesses 20 --reviews-per-business 250
 ```
 
+Piloto conservador de Cartago (12 comercios, máximo teórico de 360 reseñas):
+
+```bash
+python3 -m review_knowledge_builder.cli validate-input \
+  --input data/input/cartago_pilot_businesses.csv \
+  --config config/cartago_pilot.yaml
+
+python3 -m review_knowledge_builder.cli build \
+  --input data/input/cartago_pilot_businesses.csv \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml \
+  --dry-run
+
+python3 -m review_knowledge_builder.cli build \
+  --input data/input/cartago_pilot_businesses.csv \
+  --provider outscraper \
+  --config config/cartago_pilot.yaml
+```
+
+Reconstruir los artefactos curados de una extracción raw sin volver a consumir
+el proveedor:
+
+```bash
+python3 -m review_knowledge_builder.cli rebuild-from-raw \
+  --raw data/raw/provider=outscraper/extraction_date=AAAA-MM-DD/run_id=RUN_ID \
+  --config config/cartago_pilot.yaml
+```
+
+La franquicia gratuita configurada representa el máximo publicado por Outscraper,
+no el saldo real de la cuenta. Revise el panel antes de ejecutar: cualquier uso
+previo durante el ciclo reduce las reseñas gratuitas disponibles.
+
 La tarifa no se inventa: configure
 `cost_estimation.estimated_price_per_1000_reviews` en `config/default.yaml` para
 obtener un monto; sin ella solo se presenta el volumen máximo.

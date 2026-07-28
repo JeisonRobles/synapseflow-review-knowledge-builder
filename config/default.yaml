@@ -9,7 +9,10 @@ provider:
   max_reviews_per_business: 250
   force_refresh: false
   cache_days: 30
-  outscraper_url: https://api.app.outscraper.com/maps/reviews-v3
+  outscraper_url: https://api.outscraper.com/google-maps-reviews
+  language: es
+  region: CR
+  sort: newest
 nlp:
   languages: [es, en]
   sentiment_enabled: true
@@ -27,4 +30,3 @@ cost_estimation:
   enabled: true
   currency: USD
   estimated_price_per_1000_reviews:
-
