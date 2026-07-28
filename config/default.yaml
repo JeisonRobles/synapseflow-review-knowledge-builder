@@ -3,6 +3,10 @@ project:
   version: 0.1.0
   country: CR
   default_province: Cartago
+input:
+  businesses_uri:
+  max_file_size_mb: 10
+  max_rows: 10000
 provider:
   name: mock
   max_businesses: 20

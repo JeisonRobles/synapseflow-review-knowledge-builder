@@ -3,6 +3,10 @@ project:
   version: 0.1.0
   country: CR
   default_province: Cartago
+input:
+  businesses_uri:
+  max_file_size_mb: 10
+  max_rows: 10000
 provider:
   name: outscraper
   max_businesses: 12
@@ -31,4 +35,3 @@ cost_estimation:
   currency: USD
   free_review_allowance: 500
   estimated_price_per_1000_reviews: 3.0
-

@@ -6,7 +6,6 @@ import json
 import pandas as pd
 import typer
 from review_knowledge_builder.config import load_config
-from review_knowledge_builder.ingestion import load_businesses
 from review_knowledge_builder.logging_config import configure_logging
 from review_knowledge_builder.pipeline import PipelineRunner
 
@@ -19,14 +18,17 @@ def _runner(config: Path, log_level: str) -> PipelineRunner:
 
 
 @app.command("validate-input")
-def validate_input(input: Path = typer.Option(..., exists=True, dir_okay=False),
+def validate_input(input: Optional[str] = typer.Option(None),
                    config: Path = typer.Option(Path("config/default.yaml"))):
-    businesses = load_businesses(input)
-    typer.echo(f"Entrada válida: {len(businesses)} comercios; {sum(b.active for b in businesses)} activos")
+    runner = _runner(config, "INFO")
+    result = runner.validate_business_source(input)
+    typer.echo(f"Entrada válida: {result['business_count']} comercios; "
+               f"{result['active_business_count']} activos\n"
+               f"Fuente: {result['source']}")
 
 
 @app.command()
-def build(input: Path = typer.Option(..., exists=True, dir_okay=False),
+def build(input: Optional[str] = typer.Option(None),
           provider: Optional[str] = typer.Option(None),
           limit_businesses: Optional[int] = typer.Option(None),
           reviews_per_business: Optional[int] = typer.Option(None),
@@ -34,8 +36,8 @@ def build(input: Path = typer.Option(..., exists=True, dir_okay=False),
           run_id: Optional[str] = typer.Option(None),
           config: Path = typer.Option(Path("config/default.yaml")),
           log_level: str = typer.Option("INFO")):
-    result = _runner(config, log_level).build(input, provider, limit_businesses,
-                                               reviews_per_business, force, dry_run, run_id)
+    result = _runner(config, log_level).build_source(
+        input, provider, limit_businesses, reviews_per_business, force, dry_run, run_id)
     estimate = result.get("estimate")
     if estimate:
         typer.echo(f"Comercios seleccionados: {estimate['selected_businesses']}\n"
@@ -69,6 +71,18 @@ def rebuild_from_raw(raw: Path = typer.Option(..., exists=True, file_okay=False)
     typer.echo(f"Curados reconstruidos: run_id={result['run_id']}, "
                f"reseñas válidas={result['valid_review_count']}, "
                f"insights={result['insight_count']}")
+
+
+@app.command("rebuild-curated")
+def rebuild_curated(input: Optional[str] = typer.Option(None),
+                    provider: str = typer.Option(...),
+                    config: Path = typer.Option(Path("config/default.yaml")),
+                    log_level: str = typer.Option("INFO")):
+    result = _runner(config, log_level).rebuild_curated_source(input, provider)
+    typer.echo(f"Curados reconstruidos: run_id={result['run_id']}, "
+               f"comercios={result['processed_business_count']}, "
+               f"reseñas válidas={result['valid_review_count']}, "
+               f"excluidas={result['excluded_review_count']}")
 
 
 if __name__ == "__main__":

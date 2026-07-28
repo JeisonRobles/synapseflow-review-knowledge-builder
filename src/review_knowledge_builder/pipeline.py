@@ -12,6 +12,7 @@ from review_knowledge_builder.aggregation import (
 from review_knowledge_builder.config import config_hash
 from review_knowledge_builder.ingestion import (
     load_businesses, read_raw_businesses, read_raw_metadata, read_raw_reviews, write_raw)
+from review_knowledge_builder.input_sources import materialize_input
 from review_knowledge_builder.nlp import TopicClassifier, enrich_reviews
 from review_knowledge_builder.processing import normalize_reviews
 from review_knowledge_builder.providers import MockReviewProvider, OutscraperReviewProvider
@@ -50,25 +51,84 @@ class PipelineRunner:
                 "free_review_allowance": free_allowance,
                 "estimated_cost": billable / 1000 * rate if rate is not None else None}
 
+    def configured_business_source(self, input_source: str | None = None) -> str:
+        source = input_source or self.config.get("input", {}).get("businesses_uri")
+        if not source:
+            raise ValueError(
+                "Indique --input o configure BUSINESSES_S3_URI con la base oficial")
+        return str(source)
+
+    def validate_business_source(self, input_source: str | None = None) -> dict:
+        source = self.configured_business_source(input_source)
+        input_config = self.config.get("input", {})
+        with materialize_input(
+            source,
+            region=self.config.get("storage", {}).get("aws_region", ""),
+            max_file_size_mb=input_config.get("max_file_size_mb", 10),
+        ) as materialized:
+            businesses = load_businesses(
+                materialized.path, max_rows=input_config.get("max_rows", 10_000))
+            return {
+                "source": materialized.source,
+                "source_metadata": materialized.metadata,
+                "business_count": len(businesses),
+                "active_business_count": sum(business.active for business in businesses),
+            }
+
+    def build_source(self, input_source: str | None = None,
+                     provider_name: str | None = None,
+                     limit_businesses: int | None = None,
+                     reviews_per_business: int | None = None,
+                     force: bool = False, dry_run: bool = False,
+                     run_id: str | None = None) -> dict:
+        source = self.configured_business_source(input_source)
+        input_config = self.config.get("input", {})
+        with materialize_input(
+            source,
+            region=self.config.get("storage", {}).get("aws_region", ""),
+            max_file_size_mb=input_config.get("max_file_size_mb", 10),
+        ) as materialized:
+            return self.build(
+                materialized.path, provider_name, limit_businesses,
+                reviews_per_business, force, dry_run, run_id,
+                input_reference=materialized.source,
+                input_metadata=materialized.metadata,
+            )
+
     def build(self, input_path: Path, provider_name: str | None = None,
               limit_businesses: int | None = None, reviews_per_business: int | None = None,
-              force: bool = False, dry_run: bool = False, run_id: str | None = None) -> dict:
+              force: bool = False, dry_run: bool = False, run_id: str | None = None,
+              input_reference: str | None = None,
+              input_metadata: dict | None = None) -> dict:
         started = datetime.now(timezone.utc)
         run_id = run_id or uuid.uuid4().hex
         pcfg = self.config["provider"]
         provider_name = provider_name or pcfg["name"]
         limit_businesses = limit_businesses or pcfg["max_businesses"]
         reviews_per_business = reviews_per_business or pcfg["max_reviews_per_business"]
-        businesses = [business for business in load_businesses(input_path) if business.active][:limit_businesses]
+        max_rows = self.config.get("input", {}).get("max_rows", 10_000)
+        businesses = [
+            business for business in load_businesses(input_path, max_rows=max_rows)
+            if business.active
+        ][:limit_businesses]
+        input_reference = input_reference or str(input_path)
+        input_metadata = input_metadata or {
+            "type": "local", "uri": str(input_path),
+            "size_bytes": input_path.stat().st_size,
+        }
         estimate = self.estimate(len(businesses), reviews_per_business, provider_name)
         if dry_run:
-            return {"run_id": run_id, "status": "dry_run", "estimate": estimate}
+            return {
+                "run_id": run_id, "status": "dry_run", "estimate": estimate,
+                "input_source": input_metadata,
+            }
         provider = self._provider(provider_name)
         result = provider.fetch_reviews(businesses, reviews_per_business)
         raw_path = write_raw(result, businesses, self.base, provider_name, run_id, {
             "date": started.date().isoformat(), "run_id": run_id, "started_at": started,
             "status": "partial_success" if result.errors else "success",
-            "business_count": len(businesses), "parameters": estimate, "force": force})
+            "business_count": len(businesses), "parameters": estimate, "force": force,
+            "input_source": input_metadata})
         reviews, topic_relations, insight_frame, artifacts = self._curate(
             raw_path, businesses, run_id, provider_name, merge_existing=True)
         output_files = self._write_artifacts(artifacts)
@@ -82,7 +142,9 @@ class PipelineRunner:
             "valid_review_count": int((reviews.is_valid & ~reviews.is_duplicate).sum()) if not reviews.empty else 0,
             "duplicate_review_count": int(reviews.is_duplicate.sum()) if not reviews.empty else 0,
             "enriched_review_count": len(reviews), "topic_relation_count": len(topic_relations),
-            "insight_count": len(insight_frame), "input_files": [str(input_path), str(raw_path)],
+            "insight_count": len(insight_frame),
+            "input_files": [input_reference, str(raw_path)],
+            "input_source": input_metadata,
             "output_files": output_files, "configuration_hash": config_hash(self.config),
             "errors": result.errors, "warnings": [],
             "estimated_provider_cost": result.estimated_cost,
@@ -126,6 +188,89 @@ class PipelineRunner:
                     "record_count": len(reviews), "status": "success"})
         return manifest
 
+    def rebuild_curated_source(self, input_source: str | None,
+                               provider_name: str) -> dict:
+        source = self.configured_business_source(input_source)
+        input_config = self.config.get("input", {})
+        with materialize_input(
+            source,
+            region=self.config.get("storage", {}).get("aws_region", ""),
+            max_file_size_mb=input_config.get("max_file_size_mb", 10),
+        ) as materialized:
+            return self.rebuild_curated(
+                materialized.path, provider_name,
+                input_reference=materialized.source,
+                input_metadata=materialized.metadata,
+            )
+
+    def rebuild_curated(self, input_path: Path, provider_name: str,
+                        input_reference: str | None = None,
+                        input_metadata: dict | None = None) -> dict:
+        started = datetime.now(timezone.utc)
+        run_id = uuid.uuid4().hex
+        max_rows = self.config.get("input", {}).get("max_rows", 10_000)
+        businesses = [
+            business for business in load_businesses(input_path, max_rows=max_rows)
+            if business.active
+        ]
+        input_reference = input_reference or str(input_path)
+        input_metadata = input_metadata or {
+            "type": "local", "uri": str(input_path),
+            "size_bytes": input_path.stat().st_size,
+        }
+        if not businesses:
+            raise ValueError("No hay comercios activos para reconstruir los curados")
+        if not self.store.exists("curated/reviews.parquet"):
+            raise FileNotFoundError("No existe data/curated/reviews.parquet para reconstruir")
+        previous = self.store.read_dataframe("curated/reviews.parquet")
+        selected_ids = {business.business_id for business in businesses}
+        reviews = previous[
+            (previous.source == provider_name) & previous.business_id.isin(selected_ids)
+        ].copy()
+        if reviews.empty:
+            raise ValueError("No hay reseñas que coincidan con el proveedor y comercios activos")
+        excluded_count = len(previous) - len(reviews)
+        reviews = self._refresh_business_metadata(reviews, businesses)
+        reviews = enrich_reviews(reviews)
+        business_frame = pd.DataFrame([business.model_dump() for business in businesses])
+        topic_relations, insight_frame, artifacts = self._build_artifacts(
+            reviews, business_frame)
+        output_files = self._write_artifacts(artifacts)
+        source_run_ids = sorted(reviews.extraction_run_id.dropna().astype(str).unique())
+        raw_paths = []
+        for source_run_id in source_run_ids:
+            raw_paths.extend(str(path) for path in self.base.glob(
+                f"raw/provider={provider_name}/extraction_date=*/run_id={source_run_id}"))
+        manifest = {
+            "run_id": run_id, "pipeline_name": self.config["project"]["name"],
+            "pipeline_version": __version__, "started_at": started,
+            "finished_at": datetime.now(timezone.utc), "status": "success",
+            "provider": provider_name, "input_business_count": len(businesses),
+            "processed_business_count": int(reviews.business_id.nunique()),
+            "raw_review_count": len(reviews),
+            "valid_review_count": int((reviews.is_valid & ~reviews.is_duplicate).sum()),
+            "duplicate_review_count": int(reviews.is_duplicate.sum()),
+            "enriched_review_count": len(reviews), "topic_relation_count": len(topic_relations),
+            "insight_count": len(insight_frame),
+            "input_files": [input_reference, *sorted(raw_paths)],
+            "input_source": input_metadata,
+            "output_files": output_files, "configuration_hash": config_hash(self.config),
+            "errors": [],
+            "warnings": [
+                f"Curados reconstruidos sin consultar al proveedor; "
+                f"se excluyeron {excluded_count} reseñas fuera del alcance activo"
+            ],
+            "estimated_provider_cost": 0.0,
+            "rebuilt_from_curated": True,
+            "source_run_ids": source_run_ids,
+            "excluded_review_count": excluded_count,
+        }
+        self.store.write_json("curated/pipeline_manifest.json", manifest)
+        logger.info("Curados reconstruidos desde selección activa", extra={
+            "run_id": run_id, "stage": "rebuild", "record_count": len(reviews),
+            "status": "success"})
+        return manifest
+
     def _curate(self, raw_path: Path, businesses: list, run_id: str,
                 provider_name: str, merge_existing: bool) -> tuple:
         normalized = normalize_reviews(
@@ -134,8 +279,14 @@ class PipelineRunner:
         reviews = enrich_reviews(normalized)
         if merge_existing:
             reviews = self._merge_existing(reviews, provider_name)
-        topic_relations = TopicClassifier(self.topics_path).classify(reviews)
         business_frame = self._business_frame(businesses, reviews, merge_existing)
+        topic_relations, insight_frame, artifacts = self._build_artifacts(
+            reviews, business_frame)
+        return reviews, topic_relations, insight_frame, artifacts
+
+    def _build_artifacts(self, reviews: pd.DataFrame,
+                         business_frame: pd.DataFrame) -> tuple:
+        topic_relations = TopicClassifier(self.topics_path).classify(reviews)
         bm = business_metrics(reviews)
         btm = business_topic_metrics(reviews, topic_relations)
         ctm = category_topic_metrics(reviews, topic_relations)
@@ -146,7 +297,17 @@ class PipelineRunner:
             "businesses.parquet": business_frame, "business_metrics.parquet": bm,
             "business_topic_metrics.parquet": btm, "category_topic_metrics.parquet": ctm,
             "business_benchmarks.parquet": bench, "market_insights.parquet": insight_frame}
-        return reviews, topic_relations, insight_frame, artifacts
+        return topic_relations, insight_frame, artifacts
+
+    @staticmethod
+    def _refresh_business_metadata(reviews: pd.DataFrame, businesses: list) -> pd.DataFrame:
+        excluded = {"address", "google_maps_url", "google_place_id", "source_query", "active"}
+        for business in businesses:
+            selected = reviews.business_id == business.business_id
+            for column, value in business.model_dump(exclude=excluded).items():
+                if column in reviews.columns:
+                    reviews.loc[selected, column] = value
+        return reviews
 
     def _write_artifacts(self, artifacts: dict[str, pd.DataFrame]) -> list[dict]:
         output_files = []

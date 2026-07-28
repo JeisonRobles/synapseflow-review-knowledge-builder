@@ -21,6 +21,21 @@ def test_mock_pipeline_and_idempotency(tmp_path: Path):
     assert (tmp_path / "data/curated/pipeline_manifest.json").exists()
 
 
+def test_build_source_records_official_input(tmp_path: Path):
+    config = load_config()
+    config["storage"]["base_path"] = str(tmp_path / "data")
+    input_path = tmp_path / "businesses.csv"
+    pd.DataFrame([{"business_id": "b1", "business_name": "Demo",
+                   "category": "supermarket"}]).to_csv(input_path, index=False)
+    runner = PipelineRunner(config)
+
+    result = runner.build_source(str(input_path), "mock", reviews_per_business=1)
+
+    assert result["input_source"]["type"] == "local"
+    assert result["input_source"]["uri"] == str(input_path)
+    assert result["input_files"][0] == str(input_path)
+
+
 def test_rebuild_from_raw_replaces_mixed_curated_data(tmp_path: Path):
     config = load_config()
     config["storage"]["base_path"] = str(tmp_path / "data")
@@ -66,6 +81,29 @@ def test_merge_existing_excludes_other_providers(tmp_path: Path):
     merged = runner._merge_existing(current, "outscraper")
     assert set(merged.source) == {"outscraper"}
     assert len(merged) == 1
+
+
+def test_rebuild_curated_uses_only_active_businesses(tmp_path: Path):
+    config = load_config()
+    config["storage"]["base_path"] = str(tmp_path / "data")
+    input_path = tmp_path / "businesses.csv"
+    pd.DataFrame([
+        {"business_id": "b1", "business_name": "Activo", "category": "supermarket",
+         "active": True},
+        {"business_id": "b2", "business_name": "Excluir", "category": "supermarket",
+         "active": True},
+    ]).to_csv(input_path, index=False)
+    runner = PipelineRunner(config)
+    runner.build(input_path, "mock", reviews_per_business=2)
+    frame = pd.read_csv(input_path)
+    frame.loc[frame.business_id == "b2", "active"] = False
+    frame.to_csv(input_path, index=False)
+
+    rebuilt = runner.rebuild_curated(input_path, "mock")
+    reviews = pd.read_parquet(tmp_path / "data/curated/reviews.parquet")
+    assert rebuilt["processed_business_count"] == 1
+    assert rebuilt["excluded_review_count"] == 2
+    assert set(reviews.business_id) == {"b1"}
 
 
 def test_parquet_store_round_trip(tmp_path: Path):

@@ -3,11 +3,24 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timezone
+import unicodedata
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from review_knowledge_builder.models import BusinessInput, ProviderResult, RawReview
 
 logger = logging.getLogger(__name__)
+
+CATEGORY_TERMS = {
+    "supermarket": {"supermercado", "hypermarket"},
+    "retail": {"grandes almacenes", "department store"},
+    "hardware_store": {"ferreteria", "hardware store", "home improvement"},
+    "pharmacy": {"farmacia", "pharmacy"},
+    "restaurante": {"restaurante", "restaurant"},
+    "restaurant": {"restaurante", "restaurant"},
+    "cafeteria": {"cafeteria", "cafe", "coffee shop"},
+    "cafe": {"cafeteria", "cafe", "coffee shop"},
+    "soda": {"restaurante", "restaurant"},
+}
 
 
 class OutscraperReviewProvider:
@@ -47,6 +60,12 @@ class OutscraperReviewProvider:
         for business, result in zip(businesses, rows if isinstance(rows, list) else []):
             if not isinstance(result, dict):
                 errors.append(f"{business.business_id}: respuesta vacía o inválida")
+                continue
+            if not _matches_expected_category(business.category, result):
+                actual = result.get("type") or result.get("category") or "desconocida"
+                errors.append(
+                    f"{business.business_id}: categoría incompatible; "
+                    f"se esperaba {business.category} y Outscraper devolvió {actual}")
                 continue
             source_business_id = str(result.get("place_id") or result.get("google_id") or "")
             for item in result.get("reviews_data", result.get("reviews", [])) or []:
@@ -89,3 +108,17 @@ def _parse_datetime(value):
         except ValueError:
             pass
     return value
+
+
+def _matches_expected_category(expected: str, result: dict) -> bool:
+    terms = CATEGORY_TERMS.get(_normalize(expected))
+    if not terms:
+        return True
+    actual = " ".join(str(result.get(key) or "") for key in ("type", "category", "subtypes"))
+    normalized = _normalize(actual)
+    return any(term in normalized for term in terms)
+
+
+def _normalize(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    return "".join(character for character in decomposed if not unicodedata.combining(character))
