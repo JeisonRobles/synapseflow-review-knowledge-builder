@@ -1,0 +1,805 @@
+{
+  "schema_version": "1.0.0",
+  "tables": [
+    {
+      "name": "dim_businesses",
+      "description": "Dimensión pública de comercios con industria y geolocalización.",
+      "grain": "Una fila por comercio.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_name",
+          "dtype": "str"
+        },
+        {
+          "name": "source_business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "provider_business_name",
+          "dtype": "str"
+        },
+        {
+          "name": "industry",
+          "dtype": "str"
+        },
+        {
+          "name": "subindustry",
+          "dtype": "str"
+        },
+        {
+          "name": "category",
+          "dtype": "str"
+        },
+        {
+          "name": "subcategory",
+          "dtype": "str"
+        },
+        {
+          "name": "provider_category",
+          "dtype": "str"
+        },
+        {
+          "name": "country_code",
+          "dtype": "str"
+        },
+        {
+          "name": "province",
+          "dtype": "str"
+        },
+        {
+          "name": "canton",
+          "dtype": "str"
+        },
+        {
+          "name": "district",
+          "dtype": "str"
+        },
+        {
+          "name": "source_locality",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_id",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_name",
+          "dtype": "str"
+        },
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "geo_cell_latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "geo_cell_longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "location_quality",
+          "dtype": "str"
+        },
+        {
+          "name": "active",
+          "dtype": "bool"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "fact_review_signals",
+      "description": "Señales anonimizadas por reseña; excluye texto, autor y URL.",
+      "grain": "Una fila por reseña válida y no duplicada.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "review_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "source",
+          "dtype": "str"
+        },
+        {
+          "name": "rating",
+          "dtype": "float64"
+        },
+        {
+          "name": "review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "review_year",
+          "dtype": "Int64"
+        },
+        {
+          "name": "review_month",
+          "dtype": "Int64"
+        },
+        {
+          "name": "review_language",
+          "dtype": "str"
+        },
+        {
+          "name": "has_review_text",
+          "dtype": "bool"
+        },
+        {
+          "name": "review_text_length",
+          "dtype": "int64"
+        },
+        {
+          "name": "sentiment_label",
+          "dtype": "str"
+        },
+        {
+          "name": "sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "sentiment_confidence",
+          "dtype": "float64"
+        },
+        {
+          "name": "sentiment_model",
+          "dtype": "str"
+        },
+        {
+          "name": "has_owner_response",
+          "dtype": "bool"
+        },
+        {
+          "name": "extraction_run_id",
+          "dtype": "str"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "bridge_review_topics",
+      "description": "Relación semántica entre reseñas anonimizadas y temas.",
+      "grain": "Una fila por reseña y tema detectado.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "review_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "topic_id",
+          "dtype": "str"
+        },
+        {
+          "name": "topic_match_method",
+          "dtype": "str"
+        },
+        {
+          "name": "topic_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "topic_sentiment_label",
+          "dtype": "str"
+        },
+        {
+          "name": "topic_sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "model_version",
+          "dtype": "str"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "agg_business_knowledge",
+      "description": "Métricas de reputación, sentimiento y polarización por comercio.",
+      "grain": "Una fila por comercio con reseñas.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_name",
+          "dtype": "str"
+        },
+        {
+          "name": "industry",
+          "dtype": "str"
+        },
+        {
+          "name": "subindustry",
+          "dtype": "str"
+        },
+        {
+          "name": "country_code",
+          "dtype": "str"
+        },
+        {
+          "name": "province",
+          "dtype": "str"
+        },
+        {
+          "name": "canton",
+          "dtype": "str"
+        },
+        {
+          "name": "district",
+          "dtype": "str"
+        },
+        {
+          "name": "source_locality",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_id",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_name",
+          "dtype": "str"
+        },
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "text_review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "average_rating",
+          "dtype": "float64"
+        },
+        {
+          "name": "rating_stddev",
+          "dtype": "float64"
+        },
+        {
+          "name": "low_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "high_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "extreme_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "positive_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "negative_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_confidence",
+          "dtype": "float64"
+        },
+        {
+          "name": "owner_response_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "earliest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "latest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "polarization_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "polarization_label",
+          "dtype": "str"
+        },
+        {
+          "name": "minimum_group_size_met",
+          "dtype": "bool"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "agg_business_topic_knowledge",
+      "description": "Conocimiento temático agregado por comercio.",
+      "grain": "Una fila por comercio y tema con el mínimo de menciones.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_name",
+          "dtype": "str"
+        },
+        {
+          "name": "industry",
+          "dtype": "str"
+        },
+        {
+          "name": "subindustry",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_id",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_name",
+          "dtype": "str"
+        },
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "topic_id",
+          "dtype": "str"
+        },
+        {
+          "name": "mention_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "mention_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "positive_mentions",
+          "dtype": "int64"
+        },
+        {
+          "name": "neutral_mentions",
+          "dtype": "int64"
+        },
+        {
+          "name": "negative_mentions",
+          "dtype": "int64"
+        },
+        {
+          "name": "positive_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "negative_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_topic_sentiment",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_rating_when_mentioned",
+          "dtype": "float64"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "agg_geo_sentiment",
+      "description": "Métricas de sentimiento por celda geográfica para heatmaps.",
+      "grain": "Una fila por celda geográfica.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "text_review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "average_rating",
+          "dtype": "float64"
+        },
+        {
+          "name": "rating_stddev",
+          "dtype": "float64"
+        },
+        {
+          "name": "low_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "high_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "extreme_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "positive_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "negative_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_confidence",
+          "dtype": "float64"
+        },
+        {
+          "name": "owner_response_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "earliest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "latest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "polarization_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "polarization_label",
+          "dtype": "str"
+        },
+        {
+          "name": "minimum_group_size_met",
+          "dtype": "bool"
+        },
+        {
+          "name": "geo_cell_latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "geo_cell_longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "country_code",
+          "dtype": "str"
+        },
+        {
+          "name": "province",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_names",
+          "dtype": "str"
+        },
+        {
+          "name": "business_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "agg_geo_industry_sentiment",
+      "description": "Métricas de sentimiento por celda geográfica e industria.",
+      "grain": "Una fila por celda geográfica, industria y subindustria.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "industry",
+          "dtype": "str"
+        },
+        {
+          "name": "subindustry",
+          "dtype": "str"
+        },
+        {
+          "name": "review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "text_review_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "average_rating",
+          "dtype": "float64"
+        },
+        {
+          "name": "rating_stddev",
+          "dtype": "float64"
+        },
+        {
+          "name": "low_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "high_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "extreme_rating_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "positive_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "neutral_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "negative_sentiment_pct",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "average_sentiment_confidence",
+          "dtype": "float64"
+        },
+        {
+          "name": "owner_response_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "earliest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "latest_review_date",
+          "dtype": "object"
+        },
+        {
+          "name": "polarization_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "polarization_label",
+          "dtype": "str"
+        },
+        {
+          "name": "minimum_group_size_met",
+          "dtype": "bool"
+        },
+        {
+          "name": "geo_cell_latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "geo_cell_longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "country_code",
+          "dtype": "str"
+        },
+        {
+          "name": "province",
+          "dtype": "str"
+        },
+        {
+          "name": "zone_names",
+          "dtype": "str"
+        },
+        {
+          "name": "business_count",
+          "dtype": "int64"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "semantic_entities",
+      "description": "Entidades consumibles por modelos de conocimiento.",
+      "grain": "Una fila por entidad de comercio, industria, zona o tema.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "entity_id",
+          "dtype": "str"
+        },
+        {
+          "name": "entity_type",
+          "dtype": "str"
+        },
+        {
+          "name": "entity_name",
+          "dtype": "str"
+        },
+        {
+          "name": "entity_name_en",
+          "dtype": "str"
+        },
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "industry",
+          "dtype": "str"
+        },
+        {
+          "name": "subindustry",
+          "dtype": "str"
+        },
+        {
+          "name": "geo_cell_id",
+          "dtype": "str"
+        },
+        {
+          "name": "latitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "longitude",
+          "dtype": "float64"
+        },
+        {
+          "name": "topic_id",
+          "dtype": "str"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    },
+    {
+      "name": "semantic_relations",
+      "description": "Relaciones tipadas entre las entidades semánticas.",
+      "grain": "Una fila por relación semántica.",
+      "pii_status": "safe_derivative_no_direct_personal_identifiers",
+      "columns": [
+        {
+          "name": "source_entity_id",
+          "dtype": "str"
+        },
+        {
+          "name": "relation_type",
+          "dtype": "str"
+        },
+        {
+          "name": "target_entity_id",
+          "dtype": "str"
+        },
+        {
+          "name": "business_id",
+          "dtype": "str"
+        },
+        {
+          "name": "relation_strength",
+          "dtype": "float64"
+        },
+        {
+          "name": "sentiment_score",
+          "dtype": "float64"
+        },
+        {
+          "name": "positive_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "negative_rate",
+          "dtype": "float64"
+        },
+        {
+          "name": "observation_count",
+          "dtype": "float64"
+        },
+        {
+          "name": "schema_version",
+          "dtype": "str"
+        }
+      ]
+    }
+  ]
+}

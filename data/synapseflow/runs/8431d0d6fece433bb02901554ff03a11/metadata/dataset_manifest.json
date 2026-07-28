@@ -1,0 +1,259 @@
+{
+  "dataset_name": "synapseflow_review_knowledge",
+  "schema_version": "1.0.0",
+  "run_id": "8431d0d6fece433bb02901554ff03a11",
+  "generated_at": "2026-07-28T03:20:33.852948+00:00",
+  "status": "success",
+  "source_pipeline": {
+    "name": "synapseflow-review-knowledge-builder",
+    "version": "0.1.0",
+    "run_id": "8431d0d6fece433bb02901554ff03a11",
+    "provider": "outscraper",
+    "input_source": {
+      "type": "s3",
+      "uri": "s3://synapseflowcostarica/uploads/Comercios.xlsx",
+      "bucket": "synapseflowcostarica",
+      "key": "uploads/Comercios.xlsx",
+      "size_bytes": 13232,
+      "etag": "e415c716ea5d9ed774a1c4fae60a14cd",
+      "version_id": null,
+      "last_modified": "2026-07-18T00:12:45+00:00"
+    }
+  },
+  "privacy": {
+    "classification": "public_business_aggregates_and_anonymized_review_signals",
+    "excluded_fields": [
+      "author_name",
+      "author_hash",
+      "author_profile",
+      "review_text",
+      "review_url",
+      "owner_response_text",
+      "exact_personal_identifiers"
+    ],
+    "minimum_aggregate_group_size": 5
+  },
+  "geography": {
+    "grid_degrees": 0.01,
+    "approximate_grid_km": 1.1,
+    "coordinate_system": "WGS84"
+  },
+  "polarization": {
+    "formula": "extreme_rating_pct * (2 * min(low_rating_pct, high_rating_pct))",
+    "range": [
+      0.0,
+      1.0
+    ],
+    "interpretation": "Alto únicamente cuando coexisten grupos bajos y altos en extremos."
+  },
+  "tables": [
+    {
+      "name": "dim_businesses",
+      "relative_path": "tables/dim_businesses.parquet",
+      "rows": 31,
+      "columns": 24,
+      "sha256": "582f1abd1403721b6f6d89ad0c2d4bdafc04fbecbf1a0015d92775b4cb16389b",
+      "description": "Dimensión pública de comercios con industria y geolocalización.",
+      "grain": "Una fila por comercio."
+    },
+    {
+      "name": "fact_review_signals",
+      "relative_path": "tables/fact_review_signals.parquet",
+      "rows": 1969,
+      "columns": 17,
+      "sha256": "382df4c00ad76f9f6982877437f2c23f2427ce08e4488ec615b5914d3564fafa",
+      "description": "Señales anonimizadas por reseña; excluye texto, autor y URL.",
+      "grain": "Una fila por reseña válida y no duplicada."
+    },
+    {
+      "name": "bridge_review_topics",
+      "relative_path": "tables/bridge_review_topics.parquet",
+      "rows": 2557,
+      "columns": 9,
+      "sha256": "044cd50401a2e5962920f85f81658300909ac7b2c7b435c9d81da65cc4e2200e",
+      "description": "Relación semántica entre reseñas anonimizadas y temas.",
+      "grain": "Una fila por reseña y tema detectado."
+    },
+    {
+      "name": "agg_business_knowledge",
+      "relative_path": "tables/agg_business_knowledge.parquet",
+      "rows": 31,
+      "columns": 34,
+      "sha256": "c3342b51454ca1b8b567b447b3e4f4acc8deb77d36f4d97dcfec24ecc50256c8",
+      "description": "Métricas de reputación, sentimiento y polarización por comercio.",
+      "grain": "Una fila por comercio con reseñas."
+    },
+    {
+      "name": "agg_business_topic_knowledge",
+      "relative_path": "tables/agg_business_topic_knowledge.parquet",
+      "rows": 140,
+      "columns": 20,
+      "sha256": "10d7e093d238fce5b3d7563cf6b62184fc3a7000edc4e3587c465f5a8d5b194d",
+      "description": "Conocimiento temático agregado por comercio.",
+      "grain": "Una fila por comercio y tema con el mínimo de menciones."
+    },
+    {
+      "name": "agg_geo_sentiment",
+      "relative_path": "tables/agg_geo_sentiment.parquet",
+      "rows": 11,
+      "columns": 27,
+      "sha256": "767927e77003d0b810de056d87ce65378700ac38dc61d21cc0ee47e41d6e5766",
+      "description": "Métricas de sentimiento por celda geográfica para heatmaps.",
+      "grain": "Una fila por celda geográfica."
+    },
+    {
+      "name": "agg_geo_industry_sentiment",
+      "relative_path": "tables/agg_geo_industry_sentiment.parquet",
+      "rows": 22,
+      "columns": 29,
+      "sha256": "4198bad7c044d50454fd30673e448c041bf53d9b434a7b5587e74b853061b05f",
+      "description": "Métricas de sentimiento por celda geográfica e industria.",
+      "grain": "Una fila por celda geográfica, industria y subindustria."
+    },
+    {
+      "name": "semantic_entities",
+      "relative_path": "tables/semantic_entities.parquet",
+      "rows": 71,
+      "columns": 12,
+      "sha256": "0002a46d149be7199adc1c326e09cc3e73f254167d47a2d06faabccc4f0ae0d3",
+      "description": "Entidades consumibles por modelos de conocimiento.",
+      "grain": "Una fila por entidad de comercio, industria, zona o tema."
+    },
+    {
+      "name": "semantic_relations",
+      "relative_path": "tables/semantic_relations.parquet",
+      "rows": 202,
+      "columns": 10,
+      "sha256": "ca739317fcdffd42f7db4c0cf913b7482788b9fcec8e9a52497f7b009f5686e3",
+      "description": "Relaciones tipadas entre las entidades semánticas.",
+      "grain": "Una fila por relación semántica."
+    }
+  ],
+  "s3": {
+    "bucket": "synapseflowcostarica",
+    "immutable_prefix": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11",
+    "latest_prefix": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest"
+  },
+  "published_objects": [
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/dim_businesses.parquet",
+      "size_bytes": 17854,
+      "sha256": "582f1abd1403721b6f6d89ad0c2d4bdafc04fbecbf1a0015d92775b4cb16389b"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/dim_businesses.parquet",
+      "size_bytes": 17854,
+      "sha256": "582f1abd1403721b6f6d89ad0c2d4bdafc04fbecbf1a0015d92775b4cb16389b"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/fact_review_signals.parquet",
+      "size_bytes": 83192,
+      "sha256": "382df4c00ad76f9f6982877437f2c23f2427ce08e4488ec615b5914d3564fafa"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/fact_review_signals.parquet",
+      "size_bytes": 83192,
+      "sha256": "382df4c00ad76f9f6982877437f2c23f2427ce08e4488ec615b5914d3564fafa"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/bridge_review_topics.parquet",
+      "size_bytes": 40663,
+      "sha256": "044cd50401a2e5962920f85f81658300909ac7b2c7b435c9d81da65cc4e2200e"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/bridge_review_topics.parquet",
+      "size_bytes": 40663,
+      "sha256": "044cd50401a2e5962920f85f81658300909ac7b2c7b435c9d81da65cc4e2200e"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/agg_business_knowledge.parquet",
+      "size_bytes": 25654,
+      "sha256": "c3342b51454ca1b8b567b447b3e4f4acc8deb77d36f4d97dcfec24ecc50256c8"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/agg_business_knowledge.parquet",
+      "size_bytes": 25654,
+      "sha256": "c3342b51454ca1b8b567b447b3e4f4acc8deb77d36f4d97dcfec24ecc50256c8"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/agg_business_topic_knowledge.parquet",
+      "size_bytes": 18305,
+      "sha256": "10d7e093d238fce5b3d7563cf6b62184fc3a7000edc4e3587c465f5a8d5b194d"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/agg_business_topic_knowledge.parquet",
+      "size_bytes": 18305,
+      "sha256": "10d7e093d238fce5b3d7563cf6b62184fc3a7000edc4e3587c465f5a8d5b194d"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/agg_geo_sentiment.parquet",
+      "size_bytes": 18948,
+      "sha256": "767927e77003d0b810de056d87ce65378700ac38dc61d21cc0ee47e41d6e5766"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/agg_geo_sentiment.parquet",
+      "size_bytes": 18948,
+      "sha256": "767927e77003d0b810de056d87ce65378700ac38dc61d21cc0ee47e41d6e5766"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/agg_geo_industry_sentiment.parquet",
+      "size_bytes": 21065,
+      "sha256": "4198bad7c044d50454fd30673e448c041bf53d9b434a7b5587e74b853061b05f"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/agg_geo_industry_sentiment.parquet",
+      "size_bytes": 21065,
+      "sha256": "4198bad7c044d50454fd30673e448c041bf53d9b434a7b5587e74b853061b05f"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/semantic_entities.parquet",
+      "size_bytes": 11099,
+      "sha256": "0002a46d149be7199adc1c326e09cc3e73f254167d47a2d06faabccc4f0ae0d3"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/semantic_entities.parquet",
+      "size_bytes": 11099,
+      "sha256": "0002a46d149be7199adc1c326e09cc3e73f254167d47a2d06faabccc4f0ae0d3"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/tables/semantic_relations.parquet",
+      "size_bytes": 10835,
+      "sha256": "ca739317fcdffd42f7db4c0cf913b7482788b9fcec8e9a52497f7b009f5686e3"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/tables/semantic_relations.parquet",
+      "size_bytes": 10835,
+      "sha256": "ca739317fcdffd42f7db4c0cf913b7482788b9fcec8e9a52497f7b009f5686e3"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/metadata/table_catalog.json",
+      "size_bytes": 17969,
+      "sha256": "18cb80a3ea8e41582ec573ede550d688bd2fbe9c5161e78bd0bc7f1353cf0d90"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/metadata/dataset_manifest.json",
+      "size_bytes": 5143,
+      "sha256": "83091cb0b4ca2f4efe0a3d4bbaae2aee590a02f6b1cc9fda6a1f12250f3388eb"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/metadata/table_catalog.json",
+      "size_bytes": 17969,
+      "sha256": "18cb80a3ea8e41582ec573ede550d688bd2fbe9c5161e78bd0bc7f1353cf0d90"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/metadata/dataset_manifest.json",
+      "size_bytes": 5143,
+      "sha256": "83091cb0b4ca2f4efe0a3d4bbaae2aee590a02f6b1cc9fda6a1f12250f3388eb"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/runs/8431d0d6fece433bb02901554ff03a11/_SUCCESS.json",
+      "size_bytes": 308,
+      "sha256": "8975aa437bdd04a186b99e58040f23b2defd1c654d6f55d7a354dcbee7b86bde"
+    },
+    {
+      "uri": "s3://synapseflowcostarica/synapseflow/review-knowledge-builder/v1/latest/_SUCCESS.json",
+      "size_bytes": 308,
+      "sha256": "8975aa437bdd04a186b99e58040f23b2defd1c654d6f55d7a354dcbee7b86bde"
+    }
+  ]
+}

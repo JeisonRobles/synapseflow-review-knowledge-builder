@@ -8,6 +8,7 @@ import typer
 from review_knowledge_builder.config import load_config
 from review_knowledge_builder.logging_config import configure_logging
 from review_knowledge_builder.pipeline import PipelineRunner
+from review_knowledge_builder.synapseflow import publish_synapseflow
 
 app = typer.Typer(help="Construye conocimiento de mercado desde reseñas públicas.", no_args_is_help=True)
 
@@ -83,6 +84,19 @@ def rebuild_curated(input: Optional[str] = typer.Option(None),
                f"comercios={result['processed_business_count']}, "
                f"reseñas válidas={result['valid_review_count']}, "
                f"excluidas={result['excluded_review_count']}")
+
+
+@app.command("publish-synapseflow")
+def publish_synapseflow_command(
+        config: Path = typer.Option(Path("config/default.yaml")),
+        log_level: str = typer.Option("INFO")):
+    loaded = load_config(config)
+    configure_logging(log_level)
+    result = publish_synapseflow(loaded, config.parent / "topics.yaml")
+    typer.echo(
+        f"SynapseFlow publicado: run_id={result['run_id']}, "
+        f"tablas={len(result['tables'])}, "
+        f"latest={result['s3']['latest_prefix']}")
 
 
 if __name__ == "__main__":

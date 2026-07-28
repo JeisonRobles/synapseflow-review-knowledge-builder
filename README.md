@@ -10,6 +10,7 @@ SaaS: SynapseFlow consumirá sus Parquet publicados.
 `processing` normaliza, protege autores y deduplica; `nlp` detecta idioma,
 sentimiento y temas configurables; `aggregation` crea métricas, benchmarks e
 insights; `storage` publica localmente y deja disponible un backend S3 opcional;
+`synapseflow` genera un contrato seguro de conocimiento y lo publica en S3;
 `pipeline` coordina esas capas. El manifiesto enlaza entrada, raw y salidas.
 
 ## Preparación
@@ -169,13 +170,74 @@ El contrato consta de `reviews`, `review_topics`, `businesses`,
 más `pipeline_manifest.json`. Raw queda particionado por proveedor, fecha y
 `run_id`. Consulte [el contrato](docs/synapseflow_integration_contract.md).
 
+## Alimentador de SynapseFlow
+
+Configure un prefijo exclusivo de salida:
+
+```dotenv
+S3_BUCKET=synapseflowcostarica
+S3_PREFIX=synapseflow/review-knowledge-builder/v1
+```
+
+Después de construir los curados, publique el paquete seguro:
+
+```bash
+python -m review_knowledge_builder.cli publish-synapseflow \
+  --config config/cartago_pilot.yaml
+```
+
+La publicación crea una copia inmutable y un puntero lógico al último paquete:
+
+```text
+s3://<bucket>/<prefix>/runs/<run_id>/
+s3://<bucket>/<prefix>/latest/
+```
+
+SynapseFlow debe comprobar `latest/_SUCCESS.json` y después leer
+`latest/metadata/dataset_manifest.json`. El paquete contiene dimensión de
+comercios, señales anonimizadas de reseñas, conocimiento agregado por comercio y
+tema, agregados geográficos para heatmaps, y entidades/relaciones semánticas.
+La salida S3 no incluye texto de reseña, autor, hash de autor, URL de reseña ni
+respuesta textual del propietario.
+
+Permiso mínimo de publicación para el prefijo:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListSynapseFlowOutput",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::synapseflowcostarica",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "synapseflow/review-knowledge-builder/v1",
+            "synapseflow/review-knowledge-builder/v1/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadWriteSynapseFlowOutput",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::synapseflowcostarica/synapseflow/review-knowledge-builder/v1/*"
+    }
+  ]
+}
+```
+
 ## Privacidad, trazabilidad e idempotencia
 
 El nombre del autor no llega al dataset analítico; se convierte en SHA-256
-estable con salt. Se conserva el texto original, además de su versión normalizada.
-Cada reseña tiene fingerprint, fuente, run de extracción y fechas de observación.
-Ejecuciones repetidas actualizan la observación sin duplicar el registro analítico.
-No se registran API keys.
+estable con salt en la capa curada local. La capa local conserva el texto para
+procesamiento reproducible, pero la publicación de consumo SynapseFlow lo excluye
+junto con cualquier identificador de autor. Cada reseña tiene fingerprint, fuente,
+run de extracción y fechas de observación. Ejecuciones repetidas actualizan la
+observación sin duplicar el registro analítico. No se registran API keys.
 
 ## Pruebas
 

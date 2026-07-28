@@ -26,6 +26,10 @@ storage:
   backend: local
   base_path: data
   output_format: parquet
+synapseflow:
+  schema_version: "1.0.0"
+  min_group_size: 5
+  geo_grid_degrees: 0.01
 privacy:
   hash_authors: true
   retain_author_name: false
